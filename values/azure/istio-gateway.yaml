@@ -1,0 +1,15 @@
+# AKS: internal load balancer of the AKS cloud provider (no extra controller, unlike EKS), in the
+# workspace's lb subnet (AKS module aks-v1.2.1, layout lb: [2]). The cluster identity already has
+# Network Contributor on the VNet. Per cluster, the Tools Agent adds the subnet NAME (from the naming):
+#   service.beta.kubernetes.io/azure-load-balancer-internal-subnet: <names.vnet>-lb-01
+service:
+  annotations:
+    service.beta.kubernetes.io/azure-load-balancer-internal: "true"
+    # The probe checks the gateway readiness on the Istio status port (NSG rule 104 allows 15021),
+    # as on EKS: a port without a server is not reported unhealthy.
+    service.beta.kubernetes.io/port_80_health-probe_port: "15021"
+    service.beta.kubernetes.io/port_80_health-probe_protocol: http
+    service.beta.kubernetes.io/port_80_health-probe_request-path: /healthz/ready
+    service.beta.kubernetes.io/port_443_health-probe_port: "15021"
+    service.beta.kubernetes.io/port_443_health-probe_protocol: http
+    service.beta.kubernetes.io/port_443_health-probe_request-path: /healthz/ready
