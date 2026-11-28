@@ -1,0 +1,6 @@
+# AKS: the system pool carries the taint CriticalAddonsOnly=true:NoSchedule (only critical add-ons;
+# EKS system nodes have no taint). istiod is a platform component: it tolerates it and keeps the
+# nodeSelector of values/base (label platform.example/node-role, set by the AKS module aks-v1.2.1).
+tolerations:
+  - key: CriticalAddonsOnly
+    operator: Exists
