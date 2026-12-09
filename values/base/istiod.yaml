@@ -32,6 +32,10 @@ meshConfig:
   #   mode: REGISTRY_ONLY
 
 global:
+  # Images of istiod, the sidecars and the gateway (image: auto). The chart default
+  # (registry.istio.io/release) and gcr.io/istio-release were retired in 2026; the same
+  # images are published on Docker Hub.
+  hub: docker.io/istio
   # Default sidecar resources (a workload can override them with annotations).
   proxy:
     resources:

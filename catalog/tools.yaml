@@ -15,7 +15,9 @@ repositories:
   hashicorp: https://helm.releases.hashicorp.com
   prometheus-community: https://prometheus-community.github.io/helm-charts
   open-telemetry: https://open-telemetry.github.io/opentelemetry-helm-charts
-  istio: https://istio-release.storage.googleapis.com/charts
+  # Istio publishes its charts only as OCI since 2026 (the former
+  # https://istio-release.storage.googleapis.com/charts answers 403 Forbidden).
+  istio: oci://ghcr.io/istio/release/charts
   gatekeeper: https://open-policy-agent.github.io/gatekeeper/charts
   fluxcd-community: https://fluxcd-community.github.io/helm-charts
   external-secrets: https://charts.external-secrets.io
