@@ -14,9 +14,10 @@ Solo herramientas open source; mismos charts, repositorios y versiones en todas 
 
 ## Políticas de Kyverno (`config/kyverno/base`)
 
-Guardrails de admisión iguales en EKS y AKS, instalados cuando el equipo tiene Kyverno. Todas empiezan en
-**`Audit`**: solo reportan (PolicyReports) y no bloquean nada. Activar una = cambiar su `failureAction` a
-`Enforce` en un PR revisado y publicar un tag nuevo. Los namespaces del sistema y de plataforma quedan excluidos.
+Guardrails de admisión iguales en EKS y AKS, instalados cuando el equipo tiene Kyverno. Empiezan en **`Audit`**:
+solo reportan (PolicyReports) y no bloquean nada. Activar una = cambiar su `failureAction` a `Enforce` en un PR
+revisado y publicar un tag nuevo. Los namespaces del sistema y de plataforma quedan excluidos.
+**En `Enforce`:** `adp-allowed-registries` (las imágenes de las apps se publican en el ECR de la cuenta del equipo).
 
 | Política | Qué exige |
 |---|---|
@@ -24,7 +25,7 @@ Guardrails de admisión iguales en EKS y AKS, instalados cuando el equipo tiene 
 | `adp-run-as-non-root` | `runAsNonRoot` y `allowPrivilegeEscalation: false` |
 | `adp-require-requests-limits` | `requests` y `limits` de CPU y memoria |
 | `adp-disallow-latest-tag` | Tag explícito (o digest) y nunca `latest` |
-| `adp-allowed-registries` | Solo ECR (`*.dkr.ecr.*.amazonaws.com`) y ACR (`*.azurecr.io`) |
+| `adp-allowed-registries` | **Enforce.** Solo ECR (`*.dkr.ecr.*.amazonaws.com`), ACR (`*.azurecr.io`) y el sidecar de Istio (`docker.io/istio/proxyv2`) |
 | `adp-require-labels` | Labels `app`, `team`, `owner`, `cost-center` y `env` en los workloads |
 | `adp-require-probes` | `livenessProbe` y `readinessProbe` |
 | `adp-disallow-nodeport` | Sin Services `NodePort` (los `LoadBalancer` fuera de `istio-ingress` ya los niega `config/platform/base`) |

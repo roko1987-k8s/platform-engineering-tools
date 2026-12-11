@@ -1,6 +1,7 @@
-# 5. Only approved registries: the private ones of each cloud (ECR on EKS, ACR on AKS).
-#    Pending decision (backlog 37): the apps' CI publishes to Docker Hub today; either it moves
-#    to ECR/ACR or its organization is added here. In Audit until then.
+# 5. Only approved registries: the private ones of each cloud (ECR on EKS, ACR on AKS), plus the
+#    Istio sidecar that Istio injects into the teams' pods (values/base/istiod.yaml: hub
+#    docker.io/istio). ENFORCED since 2026-12-11 (owner): an app image from any other registry
+#    (e.g. Docker Hub) is rejected; the apps publish to the ECR of their team's account.
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
@@ -24,13 +25,13 @@ spec:
                 gatekeeper-system, istio-ingress, istio-system, kyverno, monitoring,
                 opentelemetry-operator-system, vault]
       validate:
-        failureAction: Audit
+        failureAction: Enforce
         message: >-
-          Imagen de un registry no aprobado. Permitidos: ECR (*.dkr.ecr.*.amazonaws.com) en EKS
-          y ACR (*.azurecr.io) en AKS.
+          Imagen de un registry no aprobado. Publica la imagen en el ECR de la cuenta de tu equipo
+          (*.dkr.ecr.*.amazonaws.com) en EKS o en el ACR de tu suscripción (*.azurecr.io) en AKS.
         pattern:
           spec:
             =(initContainers):
-              - image: "*.dkr.ecr.*.amazonaws.com/* | *.azurecr.io/*"
+              - image: "*.dkr.ecr.*.amazonaws.com/* | *.azurecr.io/* | docker.io/istio/proxyv2:*"
             containers:
-              - image: "*.dkr.ecr.*.amazonaws.com/* | *.azurecr.io/*"
+              - image: "*.dkr.ecr.*.amazonaws.com/* | *.azurecr.io/* | docker.io/istio/proxyv2:*"

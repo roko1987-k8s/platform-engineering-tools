@@ -1,6 +1,6 @@
 # Kyverno admission guardrails inherited by every cluster (backlog 37), applied after the kyverno
-# release. Every rule starts in Audit (PolicyReports only). Activating one = change its
-# `failureAction` from Audit to Enforce in a reviewed PR + new tools tag.
+# release. Rules start in Audit (PolicyReports only); activating one = change its `failureAction`
+# from Audit to Enforce in a reviewed PR + new tools tag. Enforced: 05-allowed-registries.
 # Platform and system namespaces are excluded in each policy (they follow their own charts).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
