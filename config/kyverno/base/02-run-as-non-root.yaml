@@ -1,62 +1,54 @@
 # 2. No root and no privilege escalation in any container (init and ephemeral included).
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: adp-run-as-non-root
   annotations:
     policies.kyverno.io/title: runAsNonRoot y sin escalamiento de privilegios
     policies.kyverno.io/category: Pod Security
 spec:
-  background: true
-  rules:
-    - name: run-as-non-root
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
-              namespaces: ["d0*"]
-      validate:
-        failureAction: Audit
-        message: >-
-          Los contenedores deben correr como no root: runAsNonRoot=true (en el pod o en
-          cada contenedor) y nunca runAsUser=0.
-        anyPattern:
-          - spec:
-              securityContext:
-                runAsNonRoot: true
-              =(initContainers):
-                - =(securityContext):
-                    =(runAsNonRoot): true
-                    =(runAsUser): ">0"
-              containers:
-                - =(securityContext):
-                    =(runAsNonRoot): true
-                    =(runAsUser): ">0"
-          - spec:
-              =(initContainers):
-                - securityContext:
-                    runAsNonRoot: true
-                    =(runAsUser): ">0"
-              containers:
-                - securityContext:
-                    runAsNonRoot: true
-                    =(runAsUser): ">0"
-    - name: no-privilege-escalation
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
-              namespaces: ["d0*"]
-      validate:
-        failureAction: Audit
-        message: Cada contenedor debe declarar securityContext.allowPrivilegeEscalation=false.
-        pattern:
-          spec:
-            =(initContainers):
-              - securityContext:
-                  allowPrivilegeEscalation: "false"
-            containers:
-              - securityContext:
-                  allowPrivilegeEscalation: "false"
+  validationActions: [Audit]
+  failurePolicy: Ignore
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+    - name: team-namespaces-only
+      expression: "namespaceObject.metadata.name.startsWith('d0')"
+  # Also checked on the workloads that create Pods: the error shows up on the Deployment.
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs]
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+    - name: pod
+      expression: "has(object.spec.securityContext) ? object.spec.securityContext : {}"
+  validations:
+    # Effective value: the container's own, otherwise the pod's.
+    - expression: >-
+        variables.containers.all(c,
+          (has(c.securityContext) && has(c.securityContext.runAsNonRoot))
+            ? c.securityContext.runAsNonRoot == true
+            : (has(variables.pod.runAsNonRoot) && variables.pod.runAsNonRoot == true))
+        && variables.containers.all(c,
+          (has(c.securityContext) && has(c.securityContext.runAsUser))
+            ? c.securityContext.runAsUser != 0
+            : !(has(variables.pod.runAsUser) && variables.pod.runAsUser == 0))
+      message: >-
+        Los contenedores deben correr como no root: runAsNonRoot=true (en el pod o en cada contenedor) y
+        nunca runAsUser=0.
+    - expression: >-
+        variables.containers.all(c, has(c.securityContext)
+        && has(c.securityContext.allowPrivilegeEscalation) && c.securityContext.allowPrivilegeEscalation == false)
+      message: Cada contenedor debe declarar securityContext.allowPrivilegeEscalation=false.

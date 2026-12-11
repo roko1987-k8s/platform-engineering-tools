@@ -1,31 +1,40 @@
 # 9. Nothing is deployed in `default`: every workload lives in its team's namespace. System and
 #    platform namespaces are protected by RBAC (teams have no rights there) and are governed by
 #    the tools catalog.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: adp-disallow-default-namespace
   annotations:
     policies.kyverno.io/title: Sin despliegues en default
     policies.kyverno.io/category: Gobierno
-    # Workloads and Pods are listed explicitly: no generated rules.
-    pod-policies.kyverno.io/autogen-controllers: none
 spec:
-  background: true
-  rules:
-    - name: no-default-namespace
-      match:
-        any:
-          - resources:
-              kinds: [Pod, Deployment, StatefulSet, DaemonSet, Job, CronJob, Service]
-              namespaces: [default]
-      exclude:
-        any:
-          # The API server's own Service lives in default.
-          - resources:
-              kinds: [Service]
-              names: [kubernetes]
-      validate:
-        failureAction: Audit
-        message: No se despliega en el namespace default; usa el namespace de tu equipo.
-        deny: {}
+  validationActions: [Audit]
+  failurePolicy: Ignore
+  evaluation:
+    background:
+      enabled: true
+  # Workloads and Pods are listed explicitly: no generated rules.
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods, services]
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets]
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [jobs, cronjobs]
+  matchConditions:
+    - name: default-namespace-only
+      expression: "namespaceObject.metadata.name == 'default'"
+    # The API server's own Service lives in default.
+    - name: not-the-kubernetes-service
+      expression: "!(object.kind == 'Service' && object.metadata.name == 'kubernetes')"
+  validations:
+    - expression: "false"
+      message: No se despliega en el namespace default; usa el namespace de tu equipo.

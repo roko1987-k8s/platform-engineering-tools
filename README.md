@@ -17,8 +17,13 @@ Solo herramientas open source; mismos charts, repositorios y versiones en todas 
 Guardrails de admisión iguales en EKS y AKS. Kyverno es **obligatorio** y se instala **último**, después de todas
 las herramientas. Aplican **solo en los
 namespaces de los equipos** (`d0*`: `d001`, `d011`…); el resto lo gobierna el catálogo. Empiezan en **`Audit`**:
-solo reportan (PolicyReports) y no bloquean nada. Activar una = cambiar su `failureAction` a `Enforce` en un PR
-revisado y publicar un tag nuevo.
+solo reportan (PolicyReports) y no bloquean nada. Activar una = cambiar su `validationActions` de `[Audit]` a `[Deny]`
+en un PR revisado y publicar un tag nuevo.
+
+Son `ValidatingPolicy` (`policies.kyverno.io/v1`, reglas en CEL): Kyverno 1.20 (chart 3.10.0) ya no ejecuta las
+`ClusterPolicy` de `kyverno.io`. Las reglas de Pods también se revisan en el Deployment, StatefulSet, DaemonSet, Job
+o CronJob que los crea (`autogen`), así que el rechazo aparece en el workload. Las `ClusterPolicy` antiguas con los
+mismos nombres las borra el Tools Agent en la GP04.
 **En `Enforce`:** `adp-allowed-registries`. Las imágenes de un equipo vienen solo de sus repositorios en Docker Hub,
 `roko1987/<equipo>-<app>` (p. ej. `roko1987/d001-api`), como las publica el agente de framework; las dependencias
 públicas (postgres, mailpit…) se copian ahí como `roko1987/<equipo>-<nombre>`.
@@ -31,7 +36,7 @@ públicas (postgres, mailpit…) se copian ahí como `roko1987/<equipo>-<nombre>
 | `adp-disallow-latest-tag` | Tag explícito (o digest) y nunca `latest` |
 | `adp-allowed-registries` | **Enforce.** En el namespace `dNNN`, solo `roko1987/dNNN-*` (con o sin `docker.io/`) y el sidecar de Istio (`docker.io/istio/proxyv2`) |
 | `adp-require-labels` | Labels `app`, `team`, `owner`, `cost-center` y `env` en los workloads |
-| `adp-require-probes` | `livenessProbe` y `readinessProbe` |
+| `adp-require-probes` | `livenessProbe` y `readinessProbe` en cargas de larga duración (no en los Pods de un Job; el sidecar `istio-proxy` no cuenta) |
 | `adp-disallow-nodeport` | Sin Services `NodePort` (los `LoadBalancer` fuera de `istio-ingress` ya los niega `config/platform/base`) |
 | `adp-disallow-default-namespace` | Nada desplegado en `default` |
 

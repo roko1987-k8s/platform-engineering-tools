@@ -4,32 +4,48 @@
 #    publishes (backlog 36/37); public dependencies (postgres, mailpit...) are mirrored there as
 #    roko1987/<team>-<name>. Plus the Istio sidecar injected into the teams' pods
 #    (values/base/istiod.yaml: hub docker.io/istio). ENFORCED (owner, 2026-12-11).
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: adp-allowed-registries
   annotations:
     policies.kyverno.io/title: Solo registries aprobados
     policies.kyverno.io/category: Supply chain
 spec:
-  background: true
-  rules:
-    - name: approved-registries
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
-              namespaces: ["d0*"]
-      validate:
-        failureAction: Enforce
-        message: >-
-          Imagen no permitida en el namespace {{request.namespace}}: las imágenes del equipo vienen
-          solo de roko1987/{{request.namespace}}-<app> (Docker Hub), como las publica el agente de
-          framework.
-        pattern:
-          spec:
-            =(initContainers):
-              - image: "roko1987/{{request.namespace}}-* | docker.io/roko1987/{{request.namespace}}-* | docker.io/istio/proxyv2:*"
-            containers:
-              - image: "roko1987/{{request.namespace}}-* | docker.io/roko1987/{{request.namespace}}-* | docker.io/istio/proxyv2:*"
+  validationActions: [Deny]
+  failurePolicy: Fail
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+    - name: team-namespaces-only
+      expression: "namespaceObject.metadata.name.startsWith('d0')"
+  # Also checked on the workloads that create Pods: the error shows up on the Deployment.
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs]
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+    - name: allowedPrefixes
+      expression: >-
+        ['roko1987/' + namespaceObject.metadata.name + '-',
+        'docker.io/roko1987/' + namespaceObject.metadata.name + '-',
+        'docker.io/istio/proxyv2:']
+  validations:
+    - expression: >-
+        variables.containers.all(c, variables.allowedPrefixes.exists(p, c.image.startsWith(p)))
+      messageExpression: >-
+        'Imagen no permitida en el namespace ' + namespaceObject.metadata.name + ': las imágenes del equipo
+        vienen solo de roko1987/' + namespaceObject.metadata.name + '-<app> (Docker Hub), como las publica
+        el agente de framework.'

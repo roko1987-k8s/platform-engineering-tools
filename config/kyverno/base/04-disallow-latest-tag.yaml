@@ -1,44 +1,43 @@
 # 4. Reproducible deploys and possible rollbacks: every image has an explicit tag (or digest)
 #    and the tag is never "latest".
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: adp-disallow-latest-tag
   annotations:
     policies.kyverno.io/title: Sin :latest ni imágenes sin tag
     policies.kyverno.io/category: Supply chain
 spec:
-  background: true
-  rules:
-    - name: require-tag
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
-              namespaces: ["d0*"]
-      validate:
-        failureAction: Audit
-        message: Cada imagen debe tener un tag explícito (o un digest), por ejemplo app:1.4.2.
-        pattern:
-          spec:
-            =(initContainers):
-              - image: "*:*"
-            containers:
-              - image: "*:*"
-    - name: no-latest
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
-              namespaces: ["d0*"]
-      validate:
-        failureAction: Audit
-        message: El tag latest no está permitido; usa una versión fija.
-        pattern:
-          spec:
-            =(initContainers):
-              - image: "!*:latest"
-            containers:
-              - image: "!*:latest"
+  validationActions: [Audit]
+  failurePolicy: Ignore
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+    - name: team-namespaces-only
+      expression: "namespaceObject.metadata.name.startsWith('d0')"
+  # Also checked on the workloads that create Pods: the error shows up on the Deployment.
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs]
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+    - name: images
+      expression: "variables.containers.map(c, c.image)"
+  validations:
+    # A tag is ":<something without />" at the end (a registry port is followed by "/").
+    - expression: "variables.images.all(i, i.contains('@') || i.matches(':[^/]+$'))"
+      message: Cada imagen debe tener un tag explícito (o un digest), por ejemplo app:1.4.2.
+    - expression: "variables.images.all(i, !i.matches(':latest$'))"
+      message: El tag latest no está permitido; usa una versión fija.
