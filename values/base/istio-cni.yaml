@@ -1,0 +1,17 @@
+# Istio CNI node agent (DaemonSet on every node, chained after the cloud's CNI: VPC CNI on EKS, Azure CNI on
+# AKS). It replaces the istio-init container of every sidecar pod: the pods of the teams' namespaces run with no
+# root container and no NET_ADMIN/NET_RAW (Kyverno Baseline and non-root rules). It runs in istio-system, which the
+# team rules do not cover. Pods whose network setup failed are repaired by the agent itself (repair).
+
+global:
+  # Same registry as istiod and the sidecars (values/base/istiod.yaml): Docker Hub.
+  hub: docker.io/istio
+
+# Defaults kept on purpose: chained mode, /opt/cni/bin and /etc/cni/net.d (EKS and AKS), kube-system excluded,
+# tolerations for every node. Resources sized for small lab nodes.
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

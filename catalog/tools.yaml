@@ -91,7 +91,7 @@ tools:
     title: Istio
     order: 25
     clouds: [aws, azure]
-    # config/istio/base (shared internal Gateway), applied after the three releases.
+    # config/istio/base (shared internal Gateway), applied after the four releases.
     config: istio/base
     releases:
       - release: istio-base
@@ -109,6 +109,17 @@ tools:
           - group: admissionregistration.k8s.io
             kind: MutatingWebhookConfiguration
             jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+      # Istio CNI (2026-12-11): the node agent sets up each pod's traffic redirection, so the
+      # teams' pods no longer carry the istio-init container (root + NET_ADMIN/NET_RAW), which
+      # broke the Kyverno Baseline and non-root rules in every team namespace.
+      - release: istio-cni
+        namespace: istio-system
+        repository: istio
+        chart: cni
+        values: istio-cni
+        workloads:
+          - {kind: DaemonSet, name: istio-cni-node}
+        version_from: {workload: istio-cni-node, label: helm.sh/chart}
       - release: istiod
         namespace: istio-system
         repository: istio
