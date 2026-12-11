@@ -1,0 +1,54 @@
+# 4. Reproducible deploys and possible rollbacks: every image has an explicit tag (or digest)
+#    and the tag is never "latest".
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: adp-disallow-latest-tag
+  annotations:
+    policies.kyverno.io/title: Sin :latest ni imágenes sin tag
+    policies.kyverno.io/category: Supply chain
+spec:
+  background: true
+  rules:
+    - name: require-tag
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces: [kube-system, kube-public, kube-node-lease, argocd,
+                aws-load-balancer-controller, cert-manager, external-secrets, flux-system,
+                gatekeeper-system, istio-ingress, istio-system, kyverno, monitoring,
+                opentelemetry-operator-system, vault]
+      validate:
+        failureAction: Audit
+        message: Cada imagen debe tener un tag explícito (o un digest), por ejemplo app:1.4.2.
+        pattern:
+          spec:
+            =(initContainers):
+              - image: "*:*"
+            containers:
+              - image: "*:*"
+    - name: no-latest
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces: [kube-system, kube-public, kube-node-lease, argocd,
+                aws-load-balancer-controller, cert-manager, external-secrets, flux-system,
+                gatekeeper-system, istio-ingress, istio-system, kyverno, monitoring,
+                opentelemetry-operator-system, vault]
+      validate:
+        failureAction: Audit
+        message: El tag latest no está permitido; usa una versión fija.
+        pattern:
+          spec:
+            =(initContainers):
+              - image: "!*:latest"
+            containers:
+              - image: "!*:latest"

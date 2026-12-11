@@ -1,0 +1,31 @@
+# 8. No NodePort Services: everything enters through the internal gateway (Ingress/Gateway).
+#    LoadBalancer Services outside istio-ingress are ALREADY denied by the platform policy
+#    config/platform/base/single-entry-load-balancer.yaml (ValidatingAdmissionPolicy).
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: adp-disallow-nodeport
+  annotations:
+    policies.kyverno.io/title: Sin Services NodePort
+    policies.kyverno.io/category: Red
+spec:
+  background: true
+  rules:
+    - name: no-nodeport
+      match:
+        any:
+          - resources:
+              kinds: [Service]
+      exclude:
+        any:
+          - resources:
+              namespaces: [kube-system, kube-public, kube-node-lease, argocd,
+                aws-load-balancer-controller, cert-manager, external-secrets, flux-system,
+                gatekeeper-system, istio-ingress, istio-system, kyverno, monitoring,
+                opentelemetry-operator-system, vault]
+      validate:
+        failureAction: Audit
+        message: Los Services NodePort no están permitidos; usa el gateway interno con un VirtualService.
+        pattern:
+          spec:
+            =(type): "!NodePort"

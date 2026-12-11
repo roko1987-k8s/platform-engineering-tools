@@ -1,0 +1,16 @@
+# Kyverno admission guardrails inherited by every cluster (backlog 37), applied after the kyverno
+# release. Every rule starts in Audit (PolicyReports only). Activating one = change its
+# `failureAction` from Audit to Enforce in a reviewed PR + new tools tag.
+# Platform and system namespaces are excluded in each policy (they follow their own charts).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - 01-pod-security-baseline.yaml
+  - 02-run-as-non-root.yaml
+  - 03-require-requests-limits.yaml
+  - 04-disallow-latest-tag.yaml
+  - 05-allowed-registries.yaml
+  - 06-require-labels.yaml
+  - 07-require-probes.yaml
+  - 08-disallow-nodeport.yaml
+  - 09-disallow-default-namespace.yaml
