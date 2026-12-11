@@ -1,26 +1,38 @@
 # 7. Liveness and readiness probes: no app shows "Running" while it does not answer.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: adp-require-probes
   annotations:
     policies.kyverno.io/title: livenessProbe y readinessProbe
     policies.kyverno.io/category: Confiabilidad
 spec:
-  background: true
-  rules:
-    - name: liveness-and-readiness
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
-              namespaces: ["d0*"]
-      validate:
-        failureAction: Audit
-        message: Cada contenedor debe declarar livenessProbe y readinessProbe.
-        pattern:
-          spec:
-            containers:
-              - livenessProbe: {}
-                readinessProbe: {}
+  validationActions: [Audit]
+  failurePolicy: Ignore
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+    - name: team-namespaces-only
+      expression: "namespaceObject.metadata.name.startsWith('d0')"
+    # Long-running workloads only: a Job's Pod ends by itself and needs no probes.
+    - name: not-a-job-pod
+      expression: >-
+        !(has(object.metadata.ownerReferences) && object.metadata.ownerReferences.exists(o, o.kind == 'Job'))
+  # Also checked on the workloads that create Pods: the error shows up on the Deployment.
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets]
+  validations:
+    # istio-proxy is injected by the platform (it has its own readiness).
+    - expression: >-
+        object.spec.containers.all(c, c.name == 'istio-proxy'
+        || (has(c.livenessProbe) && has(c.readinessProbe)))
+      message: Cada contenedor debe declarar livenessProbe y readinessProbe.

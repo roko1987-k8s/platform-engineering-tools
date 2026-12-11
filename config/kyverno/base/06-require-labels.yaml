@@ -1,32 +1,36 @@
 # 6. Mandatory labels for costs (Kubecost/OpenCost), ownership and alerts, on the workloads
 #    teams deploy (Deployments, StatefulSets, DaemonSets, Jobs and CronJobs).
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: adp-require-labels
   annotations:
     policies.kyverno.io/title: Labels obligatorios
     policies.kyverno.io/category: Gobierno
-    # Labels are checked on the workload itself, not on its generated Pods.
-    pod-policies.kyverno.io/autogen-controllers: none
 spec:
-  background: true
-  rules:
-    - name: required-labels
-      match:
-        any:
-          - resources:
-              kinds: [Deployment, StatefulSet, DaemonSet, Job, CronJob]
-              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
-              namespaces: ["d0*"]
-      validate:
-        failureAction: Audit
-        message: "Faltan labels obligatorios: app, team, owner, cost-center y env."
-        pattern:
-          metadata:
-            labels:
-              app: "?*"
-              team: "?*"
-              owner: "?*"
-              cost-center: "?*"
-              env: "?*"
+  validationActions: [Audit]
+  failurePolicy: Ignore
+  evaluation:
+    background:
+      enabled: true
+  # Labels are checked on the workload itself, not on its generated Pods.
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets]
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [jobs, cronjobs]
+  matchConditions:
+    # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+    - name: team-namespaces-only
+      expression: "namespaceObject.metadata.name.startsWith('d0')"
+  validations:
+    - expression: >-
+        has(object.metadata.labels)
+        && ['app', 'team', 'owner', 'cost-center', 'env'].all(l, l in object.metadata.labels
+        && object.metadata.labels[l] != '')
+      message: "Faltan labels obligatorios: app, team, owner, cost-center y env."

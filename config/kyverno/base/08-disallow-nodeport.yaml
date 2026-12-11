@@ -1,26 +1,29 @@
 # 8. No NodePort Services: everything enters through the internal gateway (Ingress/Gateway).
 #    LoadBalancer Services outside istio-ingress are ALREADY denied by the platform policy
 #    config/platform/base/single-entry-load-balancer.yaml (ValidatingAdmissionPolicy).
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: adp-disallow-nodeport
   annotations:
     policies.kyverno.io/title: Sin Services NodePort
     policies.kyverno.io/category: Red
 spec:
-  background: true
-  rules:
-    - name: no-nodeport
-      match:
-        any:
-          - resources:
-              kinds: [Service]
-              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
-              namespaces: ["d0*"]
-      validate:
-        failureAction: Audit
-        message: Los Services NodePort no están permitidos; usa el gateway interno con un VirtualService.
-        pattern:
-          spec:
-            =(type): "!NodePort"
+  validationActions: [Audit]
+  failurePolicy: Ignore
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [services]
+  matchConditions:
+    # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+    - name: team-namespaces-only
+      expression: "namespaceObject.metadata.name.startsWith('d0')"
+  validations:
+    - expression: "!has(object.spec.type) || object.spec.type != 'NodePort'"
+      message: Los Services NodePort no están permitidos; usa el gateway interno con un VirtualService.
