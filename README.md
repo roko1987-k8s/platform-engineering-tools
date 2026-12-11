@@ -40,6 +40,10 @@ públicas (postgres, mailpit…) se copian ahí como `roko1987/<equipo>-<nombre>
 | `adp-disallow-nodeport` | Sin Services `NodePort` (los `LoadBalancer` fuera de `istio-ingress` ya los niega `config/platform/base`) |
 | `adp-disallow-default-namespace` | Nada desplegado en `default` |
 
+Istio usa su **CNI** (release `istio-cni`, DaemonSet en cada nodo): los pods con sidecar ya no llevan el contenedor
+`istio-init` (root con `NET_ADMIN`/`NET_RAW`), así que cumplen Baseline y non-root. Los pods creados antes del cambio
+lo conservan hasta que se recrean (el siguiente despliegue de cada app).
+
 Antes de pasar una política a `Enforce`, revisar sus PolicyReports en los clústeres: lo que incumpla hoy se corrige
 o se declara como `PolicyException` en gitops, con dueño y motivo.
 

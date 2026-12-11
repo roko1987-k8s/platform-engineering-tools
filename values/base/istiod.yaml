@@ -18,6 +18,10 @@ resources:
 nodeSelector:
   platform.example/node-role: system
 
+# Istio CNI (release istio-cni): sidecars are injected without the istio-init container.
+cni:
+  enabled: true
+
 meshConfig:
   # Prometheus scrapes app + sidecar metrics from one port, without joining the mesh (STRICT-safe).
   enablePrometheusMerge: true
