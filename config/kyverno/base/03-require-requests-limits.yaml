@@ -1,0 +1,32 @@
+# 3. CPU and memory requests and limits: a pod cannot take the whole node, and the autoscaler
+#    (Karpenter on EKS, cluster autoscaler on AKS) can plan capacity.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: adp-require-requests-limits
+  annotations:
+    policies.kyverno.io/title: requests y limits de CPU y memoria
+    policies.kyverno.io/category: Recursos
+spec:
+  background: true
+  rules:
+    - name: requests-and-limits
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+              namespaces: ["d0*"]
+      validate:
+        failureAction: Audit
+        message: Cada contenedor debe declarar requests y limits de CPU y de memoria.
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  requests:
+                    cpu: "?*"
+                    memory: "?*"
+                  limits:
+                    cpu: "?*"
+                    memory: "?*"

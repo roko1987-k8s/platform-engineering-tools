@@ -138,6 +138,9 @@ tools:
     title: Kyverno
     order: 30
     clouds: [aws, azure]
+    # config/kyverno/base: the platform's admission guardrails (backlog 37), all in Audit until
+    # each one is activated (failureAction: Enforce) in a reviewed PR + new tools tag.
+    config: kyverno/base
     releases:
       - release: kyverno
         namespace: kyverno

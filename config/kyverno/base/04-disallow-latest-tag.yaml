@@ -1,0 +1,44 @@
+# 4. Reproducible deploys and possible rollbacks: every image has an explicit tag (or digest)
+#    and the tag is never "latest".
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: adp-disallow-latest-tag
+  annotations:
+    policies.kyverno.io/title: Sin :latest ni imágenes sin tag
+    policies.kyverno.io/category: Supply chain
+spec:
+  background: true
+  rules:
+    - name: require-tag
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+              namespaces: ["d0*"]
+      validate:
+        failureAction: Audit
+        message: Cada imagen debe tener un tag explícito (o un digest), por ejemplo app:1.4.2.
+        pattern:
+          spec:
+            =(initContainers):
+              - image: "*:*"
+            containers:
+              - image: "*:*"
+    - name: no-latest
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+              namespaces: ["d0*"]
+      validate:
+        failureAction: Audit
+        message: El tag latest no está permitido; usa una versión fija.
+        pattern:
+          spec:
+            =(initContainers):
+              - image: "!*:latest"
+            containers:
+              - image: "!*:latest"

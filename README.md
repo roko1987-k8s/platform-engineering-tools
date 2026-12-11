@@ -10,6 +10,32 @@ Solo herramientas open source; mismos charts, repositorios y versiones en todas 
 | `catalog/tools.yaml` | Esquema `adp-tools-catalog-v2`: estructura técnica de cada herramienta (repositorio permitido, chart, release, namespace, orden, dependencias) y cómo se detecta en el clúster; sin versiones |
 | `values/base/<values>.yaml` | Values comunes de cada release |
 | `values/aws/`, `values/azure/` | Solo lo que cambia por nube (p. ej. `storageClass`) |
+| `config/<herramienta>/base/` | Recursos de plataforma que Argo CD aplica después del chart de esa herramienta (`config` en el catálogo): el Gateway de Istio, las políticas de Kyverno |
+
+## Políticas de Kyverno (`config/kyverno/base`)
+
+Guardrails de admisión iguales en EKS y AKS, instalados cuando el equipo tiene Kyverno. Aplican **solo en los
+namespaces de los equipos** (`d0*`: `d001`, `d011`…); el resto lo gobierna el catálogo. Empiezan en **`Audit`**:
+solo reportan (PolicyReports) y no bloquean nada. Activar una = cambiar su `failureAction` a `Enforce` en un PR
+revisado y publicar un tag nuevo.
+**En `Enforce`:** `adp-allowed-registries`. Las imágenes de un equipo vienen solo de sus repositorios en Docker Hub,
+`roko1987/<equipo>-<app>` (p. ej. `roko1987/d001-api`), como las publica el agente de framework; las dependencias
+públicas (postgres, mailpit…) se copian ahí como `roko1987/<equipo>-<nombre>`.
+
+| Política | Qué exige |
+|---|---|
+| `adp-pod-security-baseline` | Pod Security Standards nivel Baseline (sin privileged, hostNetwork, hostPID, hostPath ni capabilities peligrosas); Restricted más adelante |
+| `adp-run-as-non-root` | `runAsNonRoot` y `allowPrivilegeEscalation: false` |
+| `adp-require-requests-limits` | `requests` y `limits` de CPU y memoria |
+| `adp-disallow-latest-tag` | Tag explícito (o digest) y nunca `latest` |
+| `adp-allowed-registries` | **Enforce.** En el namespace `dNNN`, solo `roko1987/dNNN-*` (con o sin `docker.io/`) y el sidecar de Istio (`docker.io/istio/proxyv2`) |
+| `adp-require-labels` | Labels `app`, `team`, `owner`, `cost-center` y `env` en los workloads |
+| `adp-require-probes` | `livenessProbe` y `readinessProbe` |
+| `adp-disallow-nodeport` | Sin Services `NodePort` (los `LoadBalancer` fuera de `istio-ingress` ya los niega `config/platform/base`) |
+| `adp-disallow-default-namespace` | Nada desplegado en `default` |
+
+Antes de pasar una política a `Enforce`, revisar sus PolicyReports en los clústeres: lo que incumpla hoy se corrige
+o se declara como `PolicyException` en gitops, con dueño y motivo.
 
 ## Reglas
 
@@ -27,4 +53,5 @@ Solo herramientas open source; mismos charts, repositorios y versiones en todas 
    `required` en `versions/main.tf`.
 2. Crear `values/base/<values>.yaml` (y por nube si hace falta).
 3. `helm template` del chart con esos values para comprobar `workloads` y `version_from`.
+   Si trae recursos de plataforma propios, van en `config/<herramienta>/base/` con su `kustomization.yaml`.
 4. PR, revisión y tag `tools-vX.Y.Z`.

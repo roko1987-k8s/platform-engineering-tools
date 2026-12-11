@@ -1,0 +1,24 @@
+# 1. Pod Security Standards: Baseline first (privileged, hostNetwork, hostPID, hostPath,
+#    dangerous capabilities...). Restricted comes later, once the teams' apps comply.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: adp-pod-security-baseline
+  annotations:
+    policies.kyverno.io/title: Pod Security Standards (Baseline)
+    policies.kyverno.io/category: Pod Security
+spec:
+  background: true
+  rules:
+    - name: baseline
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+              namespaces: ["d0*"]
+      validate:
+        failureAction: Audit
+        podSecurity:
+          level: baseline
+          version: latest

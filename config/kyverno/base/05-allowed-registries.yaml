@@ -1,0 +1,35 @@
+# 5. A team's images come ONLY from its own repositories in the platform registry: Docker Hub
+#    organization roko1987, repositories named after the team (roko1987/d001-<app>), so a team can
+#    neither use public images nor another team's images. This is the naming the framework agent
+#    publishes (backlog 36/37); public dependencies (postgres, mailpit...) are mirrored there as
+#    roko1987/<team>-<name>. Plus the Istio sidecar injected into the teams' pods
+#    (values/base/istiod.yaml: hub docker.io/istio). ENFORCED (owner, 2026-12-11).
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: adp-allowed-registries
+  annotations:
+    policies.kyverno.io/title: Solo registries aprobados
+    policies.kyverno.io/category: Supply chain
+spec:
+  background: true
+  rules:
+    - name: approved-registries
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+              namespaces: ["d0*"]
+      validate:
+        failureAction: Enforce
+        message: >-
+          Imagen no permitida en el namespace {{request.namespace}}: las imágenes del equipo vienen
+          solo de roko1987/{{request.namespace}}-<app> (Docker Hub), como las publica el agente de
+          framework.
+        pattern:
+          spec:
+            =(initContainers):
+              - image: "roko1987/{{request.namespace}}-* | docker.io/roko1987/{{request.namespace}}-* | docker.io/istio/proxyv2:*"
+            containers:
+              - image: "roko1987/{{request.namespace}}-* | docker.io/roko1987/{{request.namespace}}-* | docker.io/istio/proxyv2:*"

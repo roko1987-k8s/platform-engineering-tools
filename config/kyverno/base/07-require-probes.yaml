@@ -1,0 +1,26 @@
+# 7. Liveness and readiness probes: no app shows "Running" while it does not answer.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: adp-require-probes
+  annotations:
+    policies.kyverno.io/title: livenessProbe y readinessProbe
+    policies.kyverno.io/category: Confiabilidad
+spec:
+  background: true
+  rules:
+    - name: liveness-and-readiness
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+              namespaces: ["d0*"]
+      validate:
+        failureAction: Audit
+        message: Cada contenedor debe declarar livenessProbe y readinessProbe.
+        pattern:
+          spec:
+            containers:
+              - livenessProbe: {}
+                readinessProbe: {}
