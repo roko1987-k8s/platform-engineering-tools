@@ -16,13 +16,8 @@ spec:
         any:
           - resources:
               kinds: [Service]
-      exclude:
-        any:
-          - resources:
-              namespaces: [kube-system, kube-public, kube-node-lease, argocd,
-                aws-load-balancer-controller, cert-manager, external-secrets, flux-system,
-                gatekeeper-system, istio-ingress, istio-system, kyverno, monitoring,
-                opentelemetry-operator-system, vault]
+              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+              namespaces: ["d0*"]
       validate:
         failureAction: Audit
         message: Los Services NodePort no están permitidos; usa el gateway interno con un VirtualService.

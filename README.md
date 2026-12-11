@@ -14,10 +14,13 @@ Solo herramientas open source; mismos charts, repositorios y versiones en todas 
 
 ## Políticas de Kyverno (`config/kyverno/base`)
 
-Guardrails de admisión iguales en EKS y AKS, instalados cuando el equipo tiene Kyverno. Empiezan en **`Audit`**:
+Guardrails de admisión iguales en EKS y AKS, instalados cuando el equipo tiene Kyverno. Aplican **solo en los
+namespaces de los equipos** (`d0*`: `d001`, `d011`…); el resto lo gobierna el catálogo. Empiezan en **`Audit`**:
 solo reportan (PolicyReports) y no bloquean nada. Activar una = cambiar su `failureAction` a `Enforce` en un PR
-revisado y publicar un tag nuevo. Los namespaces del sistema y de plataforma quedan excluidos.
-**En `Enforce`:** `adp-allowed-registries` (las imágenes de las apps se publican en el ECR de la cuenta del equipo).
+revisado y publicar un tag nuevo.
+**En `Enforce`:** `adp-allowed-registries`. Las imágenes de un equipo vienen solo de sus repositorios en Docker Hub,
+`roko1987/<equipo>-<app>` (p. ej. `roko1987/d001-api`), como las publica el agente de framework; las dependencias
+públicas (postgres, mailpit…) se copian ahí como `roko1987/<equipo>-<nombre>`.
 
 | Política | Qué exige |
 |---|---|
@@ -25,7 +28,7 @@ revisado y publicar un tag nuevo. Los namespaces del sistema y de plataforma que
 | `adp-run-as-non-root` | `runAsNonRoot` y `allowPrivilegeEscalation: false` |
 | `adp-require-requests-limits` | `requests` y `limits` de CPU y memoria |
 | `adp-disallow-latest-tag` | Tag explícito (o digest) y nunca `latest` |
-| `adp-allowed-registries` | **Enforce.** Solo ECR (`*.dkr.ecr.*.amazonaws.com`), ACR (`*.azurecr.io`) y el sidecar de Istio (`docker.io/istio/proxyv2`) |
+| `adp-allowed-registries` | **Enforce.** En el namespace `dNNN`, solo `roko1987/dNNN-*` (con o sin `docker.io/`) y el sidecar de Istio (`docker.io/istio/proxyv2`) |
 | `adp-require-labels` | Labels `app`, `team`, `owner`, `cost-center` y `env` en los workloads |
 | `adp-require-probes` | `livenessProbe` y `readinessProbe` |
 | `adp-disallow-nodeport` | Sin Services `NodePort` (los `LoadBalancer` fuera de `istio-ingress` ya los niega `config/platform/base`) |

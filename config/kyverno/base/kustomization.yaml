@@ -1,7 +1,8 @@
 # Kyverno admission guardrails inherited by every cluster (backlog 37), applied after the kyverno
 # release. Rules start in Audit (PolicyReports only); activating one = change its `failureAction`
-# from Audit to Enforce in a reviewed PR + new tools tag. Enforced: 05-allowed-registries.
-# Platform and system namespaces are excluded in each policy (they follow their own charts).
+# from Audit to Enforce in a reviewed PR + new tools tag. Enforced: 05-allowed-registries
+# (roko1987/<team>-<app> on Docker Hub, the framework agent's naming).
+# Rules 1-8 apply only in the teams' namespaces (d0*); rule 9 watches `default`.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

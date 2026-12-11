@@ -14,13 +14,8 @@ spec:
         any:
           - resources:
               kinds: [Pod]
-      exclude:
-        any:
-          - resources:
-              namespaces: [kube-system, kube-public, kube-node-lease, argocd,
-                aws-load-balancer-controller, cert-manager, external-secrets, flux-system,
-                gatekeeper-system, istio-ingress, istio-system, kyverno, monitoring,
-                opentelemetry-operator-system, vault]
+              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+              namespaces: ["d0*"]
       validate:
         failureAction: Audit
         message: >-
@@ -52,13 +47,8 @@ spec:
         any:
           - resources:
               kinds: [Pod]
-      exclude:
-        any:
-          - resources:
-              namespaces: [kube-system, kube-public, kube-node-lease, argocd,
-                aws-load-balancer-controller, cert-manager, external-secrets, flux-system,
-                gatekeeper-system, istio-ingress, istio-system, kyverno, monitoring,
-                opentelemetry-operator-system, vault]
+              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+              namespaces: ["d0*"]
       validate:
         failureAction: Audit
         message: Cada contenedor debe declarar securityContext.allowPrivilegeEscalation=false.

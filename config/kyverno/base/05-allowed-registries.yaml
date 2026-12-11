@@ -1,7 +1,9 @@
-# 5. Only approved registries: the private ones of each cloud (ECR on EKS, ACR on AKS), plus the
-#    Istio sidecar that Istio injects into the teams' pods (values/base/istiod.yaml: hub
-#    docker.io/istio). ENFORCED since 2026-12-11 (owner): an app image from any other registry
-#    (e.g. Docker Hub) is rejected; the apps publish to the ECR of their team's account.
+# 5. A team's images come ONLY from its own repositories in the platform registry: Docker Hub
+#    organization roko1987, repositories named after the team (roko1987/d001-<app>), so a team can
+#    neither use public images nor another team's images. This is the naming the framework agent
+#    publishes (backlog 36/37); public dependencies (postgres, mailpit...) are mirrored there as
+#    roko1987/<team>-<name>. Plus the Istio sidecar injected into the teams' pods
+#    (values/base/istiod.yaml: hub docker.io/istio). ENFORCED (owner, 2026-12-11).
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
@@ -17,21 +19,17 @@ spec:
         any:
           - resources:
               kinds: [Pod]
-      exclude:
-        any:
-          - resources:
-              namespaces: [kube-system, kube-public, kube-node-lease, argocd,
-                aws-load-balancer-controller, cert-manager, external-secrets, flux-system,
-                gatekeeper-system, istio-ingress, istio-system, kyverno, monitoring,
-                opentelemetry-operator-system, vault]
+              # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+              namespaces: ["d0*"]
       validate:
         failureAction: Enforce
         message: >-
-          Imagen de un registry no aprobado. Publica la imagen en el ECR de la cuenta de tu equipo
-          (*.dkr.ecr.*.amazonaws.com) en EKS o en el ACR de tu suscripción (*.azurecr.io) en AKS.
+          Imagen no permitida en el namespace {{request.namespace}}: las imágenes del equipo vienen
+          solo de roko1987/{{request.namespace}}-<app> (Docker Hub), como las publica el agente de
+          framework.
         pattern:
           spec:
             =(initContainers):
-              - image: "*.dkr.ecr.*.amazonaws.com/* | *.azurecr.io/* | docker.io/istio/proxyv2:*"
+              - image: "roko1987/{{request.namespace}}-* | docker.io/roko1987/{{request.namespace}}-* | docker.io/istio/proxyv2:*"
             containers:
-              - image: "*.dkr.ecr.*.amazonaws.com/* | *.azurecr.io/* | docker.io/istio/proxyv2:*"
+              - image: "roko1987/{{request.namespace}}-* | docker.io/roko1987/{{request.namespace}}-* | docker.io/istio/proxyv2:*"
