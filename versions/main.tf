@@ -15,7 +15,7 @@ locals {
     aws-load-balancer-controller = { version = "3.6.3", required = true }
     cert-manager                 = { version = "v1.21.3", required = false }
     istio                        = { version = "1.30.8", required = false }
-    kyverno                      = { version = "3.10.0", required = false }
+    kyverno                      = { version = "3.10.0", required = true }
     gatekeeper                   = { version = "3.23.1", required = false }
     vault                        = { version = "0.34.1", required = false }
     external-secrets             = { version = "2.15.0", required = false }
