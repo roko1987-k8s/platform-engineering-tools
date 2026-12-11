@@ -14,7 +14,8 @@ Solo herramientas open source; mismos charts, repositorios y versiones en todas 
 
 ## Políticas de Kyverno (`config/kyverno/base`)
 
-Guardrails de admisión iguales en EKS y AKS, instalados cuando el equipo tiene Kyverno. Aplican **solo en los
+Guardrails de admisión iguales en EKS y AKS. Kyverno es **obligatorio** y se instala **último**, después de todas
+las herramientas. Aplican **solo en los
 namespaces de los equipos** (`d0*`: `d001`, `d011`…); el resto lo gobierna el catálogo. Empiezan en **`Audit`**:
 solo reportan (PolicyReports) y no bloquean nada. Activar una = cambiar su `failureAction` a `Enforce` en un PR
 revisado y publicar un tag nuevo.

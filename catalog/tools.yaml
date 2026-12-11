@@ -136,7 +136,9 @@ tools:
         version_from: {workload: istio-gateway, label: helm.sh/chart}
   - id: kyverno
     title: Kyverno
-    order: 30
+    # LAST (owner, 2026-12-11): its admission webhook only arrives once every other tool is
+    # installed, so it never interferes with them. Its policies act on the teams' namespaces.
+    order: 90
     clouds: [aws, azure]
     # config/kyverno/base: the platform's admission guardrails (backlog 37), all in Audit until
     # each one is activated (failureAction: Enforce) in a reviewed PR + new tools tag.
