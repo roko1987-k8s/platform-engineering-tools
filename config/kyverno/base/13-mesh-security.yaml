@@ -1,0 +1,59 @@
+# 13. The Istio security objects of a team never open everything nor weaken mTLS:
+#     - AuthorizationPolicy ALLOW: every rule says WHO (principals or namespaces), without '*'; no CUSTOM/AUDIT.
+#       (No rules at all = allow nothing, which is fine.) DENY policies may use anything.
+#     - PeerAuthentication: mTLS only STRICT (never PERMISSIVE nor DISABLE), also per port.
+#     The GP05 writes them per service from `accepts` (names, never wildcards). ENFORCED.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: adp-mesh-security
+  annotations:
+    policies.kyverno.io/title: Sin allow-all ni mTLS débil en Istio
+    policies.kyverno.io/category: Zero trust
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [security.istio.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [authorizationpolicies, peerauthentications]
+  matchConditions:
+    # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+    - name: team-namespaces-only
+      expression: "namespaceObject.metadata.name.startsWith('d0')"
+  variables:
+    - name: spec
+      expression: "has(object.spec) ? object.spec : {}"
+    - name: allow
+      expression: >-
+        object.kind == 'AuthorizationPolicy'
+        && (!has(variables.spec.action) || variables.spec.action == 'ALLOW')
+  validations:
+    - expression: >-
+        object.kind != 'AuthorizationPolicy'
+        || !has(variables.spec.action) || variables.spec.action in ['ALLOW', 'DENY']
+      message: "AuthorizationPolicy: solo ALLOW o DENY (CUSTOM y AUDIT son de la plataforma)."
+    - expression: >-
+        !variables.allow || !has(variables.spec.rules)
+        || variables.spec.rules.all(r, has(r.from) && size(r.from) > 0
+          && r.from.all(f, has(f.source)
+            && ((has(f.source.principals) && size(f.source.principals) > 0)
+                || (has(f.source.namespaces) && size(f.source.namespaces) > 0))
+            && !(has(f.source.principals) && f.source.principals.exists(p, p.contains('*')))
+            && !(has(f.source.namespaces) && f.source.namespaces.exists(n, n.contains('*')))
+            && !has(f.source.notPrincipals) && !has(f.source.notNamespaces)))
+      message: >-
+        AuthorizationPolicy ALLOW: cada regla dice quién puede llamar (principals o namespaces exactos, sin '*'
+        ni negaciones). La GP05 las genera desde accepts.
+    - expression: >-
+        object.kind != 'PeerAuthentication'
+        || ((!has(variables.spec.mtls) || !has(variables.spec.mtls.mode) || variables.spec.mtls.mode == 'STRICT')
+            && (!has(variables.spec.portLevelMtls)
+                || variables.spec.portLevelMtls.all(port, has(variables.spec.portLevelMtls[port].mode)
+                   && variables.spec.portLevelMtls[port].mode == 'STRICT')))
+      message: "PeerAuthentication: mTLS solo STRICT (nunca PERMISSIVE ni DISABLE)."

@@ -1,7 +1,6 @@
-# 11. Pods in the cardholder data environment (label platform.example/pci-scope: cde) are hardened, and run
-#     with their own identity cde-<app>: their AuthorizationPolicy (written by the GP05 in gitops) only lets in
-#     mTLS traffic from the ServiceAccounts pci-* and cde-* of the same namespace, so the name is what keeps the
-#     CDE segmented.
+# 11. Pods in the cardholder data environment (label platform.example/pci-scope: cde) are hardened and run
+#     without a mounted Kubernetes token. Their identity (ServiceAccount named like the app, rule 12) is what the
+#     AuthorizationPolicy written by the GP05 checks: only the services the owner listed in `accepts`.
 #     The Istio sidecar (docker.io/istio/proxyv2, rule 5) is the platform's and is not checked here.
 #     ENFORCED: a cde pod that does not comply is not created.
 apiVersion: policies.kyverno.io/v1
@@ -46,11 +45,10 @@ spec:
   validations:
     - expression: >-
         !variables.cde
-        || (has(object.spec.serviceAccountName) && object.spec.serviceAccountName.startsWith('cde-')
-            && has(object.spec.automountServiceAccountToken) && object.spec.automountServiceAccountToken == false)
+        || (has(object.spec.automountServiceAccountToken) && object.spec.automountServiceAccountToken == false)
       message: >-
-        Un servicio cde corre con su propia ServiceAccount cde-<app> (su identidad en Istio) y sin token de
-        Kubernetes montado (automountServiceAccountToken=false). El chart microservice >= 1.2.0 lo hace con pci: cde.
+        Un servicio cde corre sin token de Kubernetes montado (automountServiceAccountToken=false). El chart
+        microservice lo hace por defecto.
     - expression: >-
         !variables.cde
         || variables.containers.all(c, has(c.securityContext)

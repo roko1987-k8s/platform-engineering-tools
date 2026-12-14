@@ -1,2 +1,18 @@
 admissionController:
   replicas: 1
+# Read-only access to the Istio security objects, so the reports of adp-mesh-security (rule 13) also cover the
+# AuthorizationPolicies and PeerAuthentications already in the cluster (without it the policy is not Ready).
+reportsController:
+  rbac:
+    clusterRole:
+      extraResources:
+        - apiGroups: [security.istio.io]
+          resources: [authorizationpolicies, peerauthentications]
+          verbs: [get, list, watch]
+backgroundController:
+  rbac:
+    clusterRole:
+      extraResources:
+        - apiGroups: [security.istio.io]
+          resources: [authorizationpolicies, peerauthentications]
+          verbs: [get, list, watch]

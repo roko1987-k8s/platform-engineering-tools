@@ -24,7 +24,7 @@ Son `ValidatingPolicy` (`policies.kyverno.io/v1`, reglas en CEL): Kyverno 1.20 (
 `ClusterPolicy` de `kyverno.io`. Las reglas de Pods también se revisan en el Deployment, StatefulSet, DaemonSet, Job
 o CronJob que los crea (`autogen`), así que el rechazo aparece en el workload. Las `ClusterPolicy` antiguas con los
 mismos nombres las borra el Tools Agent en la GP04.
-**En `Enforce`:** `adp-allowed-registries` y `adp-cde-hardening`. Las imágenes de un equipo vienen solo de sus repositorios en Docker Hub,
+**En `Enforce`:** `adp-allowed-registries`, `adp-cde-hardening`, `adp-workload-identity` y `adp-mesh-security`. Las imágenes de un equipo vienen solo de sus repositorios en Docker Hub,
 `roko1987/<equipo>-<app>` (p. ej. `roko1987/d001-api`), como las publica el agente de framework; las dependencias
 públicas (postgres, mailpit…) se copian ahí como `roko1987/<equipo>-<nombre>`.
 
@@ -40,16 +40,19 @@ públicas (postgres, mailpit…) se copian ahí como `roko1987/<equipo>-<nombre>
 | `adp-disallow-nodeport` | Sin Services `NodePort` (los `LoadBalancer` fuera de `istio-ingress` ya los niega `config/platform/base`) |
 | `adp-disallow-default-namespace` | Nada desplegado en `default` |
 | `adp-require-pci-scope` | Label `platform.example/pci-scope` con `no-pci`, `pci` o `cde` (el equipo lo declara en el `build.yaml` y lo escribe la GP05) |
-| `adp-cde-hardening` | **Enforce**, solo en los pods `cde`: ServiceAccount propia `cde-<app>` sin token montado, `readOnlyRootFilesystem`, sin escalamiento, `drop: [ALL]`, no root y nada del nodo (hostNetwork, hostPID, hostIPC, hostPath). El sidecar de Istio no se revisa |
+| `adp-cde-hardening` | **Enforce**, solo en los pods `cde`: sin token de Kubernetes montado, `readOnlyRootFilesystem`, sin escalamiento, `drop: [ALL]`, no root y nada del nodo (hostNetwork, hostPID, hostIPC, hostPath). El sidecar de Istio no se revisa |
+| `adp-workload-identity` | **Enforce**, en los pods clasificados (`pci-scope`): corren con su propia ServiceAccount, de nombre igual a su app (`app.kubernetes.io/name`); nadie usa la identidad de otro servicio |
+| `adp-mesh-security` | **Enforce**: AuthorizationPolicy `ALLOW` siempre dice quién (principals o namespaces exactos, sin `*` ni negaciones; solo `ALLOW`/`DENY`) y PeerAuthentication solo `STRICT` |
 
 Istio usa su **CNI** (release `istio-cni`, DaemonSet en cada nodo): los pods con sidecar ya no llevan el contenedor
 `istio-init` (root con `NET_ADMIN`/`NET_RAW`), así que cumplen Baseline y non-root. Los pods creados antes del cambio
 lo conservan hasta que se recrean (el siguiente despliegue de cada app).
 
-**Segmentación del CDE (PCI DSS):** la GP05 escribe en gitops, junto al `values.yaml` de cada servicio clasificado,
-su ServiceAccount `<pci>-<app>` y, en los `cde`, una `AuthorizationPolicy` de Istio que solo acepta tráfico mTLS de las
-ServiceAccounts `pci-*` y `cde-*` de su namespace: el frontend (`no-pci`) y el gateway de entrada no llegan directo al
-CDE. El chart `microservice` (>= 1.2.0) hace que el pod use esa ServiceAccount y `adp-cde-hardening` lo garantiza.
+**Zero trust entre servicios:** la identidad de cada servicio es su nombre (ServiceAccount `<app>`) y el acceso solo
+lo da el dueño del servicio llamado, con `accepts` en su `build.yaml` (nombres, revisados por PR). La GP05 escribe en
+gitops, por servicio, la AuthorizationPolicy (solo esas identidades y, si tiene rutas y no es `cde`, el gateway), la
+NetworkPolicy equivalente y la PeerAuthentication `STRICT`. El nivel PCI nunca da acceso: subirlo solo endurece el
+servicio. Las reglas 12 y 13 impiden usar la identidad de otro servicio, abrir todo o debilitar el mTLS.
 
 Antes de pasar una política a `Enforce`, revisar sus PolicyReports en los clústeres: lo que incumpla hoy se corrige
 o se declara como `PolicyException` en gitops, con dueño y motivo.
