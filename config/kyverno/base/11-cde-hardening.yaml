@@ -1,0 +1,78 @@
+# 11. Pods in the cardholder data environment (label platform.example/pci-scope: cde) are hardened, and run
+#     with their own identity cde-<app>: their AuthorizationPolicy (written by the GP05 in gitops) only lets in
+#     mTLS traffic from the ServiceAccounts pci-* and cde-* of the same namespace, so the name is what keeps the
+#     CDE segmented.
+#     The Istio sidecar (docker.io/istio/proxyv2, rule 5) is the platform's and is not checked here.
+#     ENFORCED: a cde pod that does not comply is not created.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: adp-cde-hardening
+  annotations:
+    policies.kyverno.io/title: Endurecimiento del CDE
+    policies.kyverno.io/category: PCI DSS
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+    - name: team-namespaces-only
+      expression: "namespaceObject.metadata.name.startsWith('d0')"
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs]
+  variables:
+    - name: cde
+      expression: >-
+        has(object.metadata.labels) && 'platform.example/pci-scope' in object.metadata.labels
+        && object.metadata.labels['platform.example/pci-scope'] == 'cde'
+    - name: containers
+      expression: >-
+        (object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : []))
+        .filter(c, !c.image.startsWith('docker.io/istio/proxyv2:'))
+    - name: pod
+      expression: "has(object.spec.securityContext) ? object.spec.securityContext : {}"
+  validations:
+    - expression: >-
+        !variables.cde
+        || (has(object.spec.serviceAccountName) && object.spec.serviceAccountName.startsWith('cde-')
+            && has(object.spec.automountServiceAccountToken) && object.spec.automountServiceAccountToken == false)
+      message: >-
+        Un servicio cde corre con su propia ServiceAccount cde-<app> (su identidad en Istio) y sin token de
+        Kubernetes montado (automountServiceAccountToken=false). El chart microservice >= 1.2.0 lo hace con pci: cde.
+    - expression: >-
+        !variables.cde
+        || variables.containers.all(c, has(c.securityContext)
+          && has(c.securityContext.readOnlyRootFilesystem) && c.securityContext.readOnlyRootFilesystem == true
+          && has(c.securityContext.allowPrivilegeEscalation) && c.securityContext.allowPrivilegeEscalation == false
+          && has(c.securityContext.capabilities) && has(c.securityContext.capabilities.drop)
+          && 'ALL' in c.securityContext.capabilities.drop
+          && !(has(c.securityContext.capabilities.add) && size(c.securityContext.capabilities.add) > 0))
+      message: >-
+        En el CDE cada contenedor tiene readOnlyRootFilesystem=true, allowPrivilegeEscalation=false y
+        capabilities.drop [ALL], sin capabilities agregadas.
+    - expression: >-
+        !variables.cde
+        || variables.containers.all(c,
+          (has(c.securityContext) && has(c.securityContext.runAsNonRoot))
+            ? c.securityContext.runAsNonRoot == true
+            : (has(variables.pod.runAsNonRoot) && variables.pod.runAsNonRoot == true))
+      message: En el CDE los contenedores corren como no root (runAsNonRoot=true).
+    - expression: >-
+        !variables.cde
+        || (!(has(object.spec.hostNetwork) && object.spec.hostNetwork)
+            && !(has(object.spec.hostPID) && object.spec.hostPID)
+            && !(has(object.spec.hostIPC) && object.spec.hostIPC)
+            && !(has(object.spec.volumes) && object.spec.volumes.exists(v, has(v.hostPath))))
+      message: En el CDE no se usa la red, los procesos ni los discos del nodo (hostNetwork, hostPID, hostIPC, hostPath).

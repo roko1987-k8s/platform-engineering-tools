@@ -1,0 +1,37 @@
+# 10. Every pod of a team declares its PCI DSS scope (label platform.example/pci-scope: no-pci, pci or cde).
+#     The team declares it per service in its build.yaml (platform-engineering-ci-cd) and the GP05 writes it
+#     through the chart microservice >= 1.2.0. Audit: deliveries made before the label keep running.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: adp-require-pci-scope
+  annotations:
+    policies.kyverno.io/title: Alcance PCI declarado
+    policies.kyverno.io/category: PCI DSS
+spec:
+  validationActions: [Audit]
+  failurePolicy: Ignore
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+    - name: team-namespaces-only
+      expression: "namespaceObject.metadata.name.startsWith('d0')"
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets]
+  validations:
+    - expression: >-
+        has(object.metadata.labels)
+        && 'platform.example/pci-scope' in object.metadata.labels
+        && object.metadata.labels['platform.example/pci-scope'] in ['no-pci', 'pci', 'cde']
+      message: >-
+        Falta el alcance PCI: label platform.example/pci-scope con no-pci, pci o cde (se declara en el build.yaml
+        del servicio y lo escribe la GP05).

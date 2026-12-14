@@ -2,8 +2,9 @@
 # release. ValidatingPolicy (policies.kyverno.io/v1, CEL): Kyverno 1.20 no longer runs kyverno.io
 # ClusterPolicy. Rules start in Audit (PolicyReports only); activating one = change its
 # `validationActions` from [Audit] to [Deny] in a reviewed PR + new tools tag. Enforced: 05-allowed-registries
-# (roko1987/<team>-<app> on Docker Hub, the framework agent's naming).
-# Rules 1-8 apply only in the teams' namespaces (d0*); rule 9 watches `default`.
+# (roko1987/<team>-<app> on Docker Hub, the framework agent's naming) and 11-cde-hardening (only pods labeled
+# platform.example/pci-scope: cde).
+# Rules 1-8, 10 and 11 apply only in the teams' namespaces (d0*); rule 9 watches `default`.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -16,3 +17,5 @@ resources:
   - 07-require-probes.yaml
   - 08-disallow-nodeport.yaml
   - 09-disallow-default-namespace.yaml
+  - 10-require-pci-scope.yaml
+  - 11-cde-hardening.yaml
