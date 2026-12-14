@@ -1,0 +1,43 @@
+# 12. A classified pod (label platform.example/pci-scope) runs with its OWN identity: the ServiceAccount named like
+#     its app (label app.kubernetes.io/name). The AuthorizationPolicies written by the GP05 trust those names, so no
+#     pod may borrow another service's ServiceAccount to pass as it. Chart microservice >= 1.3.0.
+#     ENFORCED: a classified pod with another ServiceAccount is not created.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: adp-workload-identity
+  annotations:
+    policies.kyverno.io/title: Identidad propia de cada servicio
+    policies.kyverno.io/category: Zero trust
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    # Only the teams' namespaces (d001, d011, ...): the platform governs the rest.
+    - name: team-namespaces-only
+      expression: "namespaceObject.metadata.name.startsWith('d0')"
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets]
+  variables:
+    - name: labels
+      expression: "has(object.metadata.labels) ? object.metadata.labels : {}"
+  validations:
+    - expression: >-
+        !('platform.example/pci-scope' in variables.labels)
+        || ('app.kubernetes.io/name' in variables.labels
+            && has(object.spec.serviceAccountName)
+            && object.spec.serviceAccountName == variables.labels['app.kubernetes.io/name'])
+      messageExpression: >-
+        'Un servicio clasificado corre con su propia ServiceAccount, con el nombre de su app ('
+        + ('app.kubernetes.io/name' in variables.labels ? variables.labels['app.kubernetes.io/name'] : '<app>')
+        + '): nunca con la de otro servicio.'
